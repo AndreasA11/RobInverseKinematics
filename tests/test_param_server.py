@@ -1,11 +1,7 @@
-"""Tests for parameter server (FK_API.md Task 2 / spec).
-Verifies value storage, JSON types, independent version counters, and error rejection.
-"""
-
 from rosbridge_client import Rosbridge
 
 
-def test_param_set_and_get_values():
+def test_param_set_get_and_independent_versioning():
     with Rosbridge() as ros:
         test_payloads = [
             ("num_int", 42),
@@ -26,9 +22,6 @@ def test_param_set_and_get_values():
                 f"Value mismatch for {name}: expected {value}, got {g_reply['values']['value']}"
             )
 
-
-def test_param_independent_versioning():
-    with Rosbridge() as ros:
         r1 = ros.call_service("/param_server/set_param", {"name": "ver_param_a", "value": "A1"})
         assert r1.get("result") is True, f"Failed initial set of ver_param_a: {r1}"
         v_a1 = r1["values"]["version"]
@@ -37,14 +30,12 @@ def test_param_independent_versioning():
         assert r2.get("result") is True, f"Failed initial set of ver_param_b: {r2}"
         v_b1 = r2["values"]["version"]
 
-        # Updating param a must increment its version independently
         r3 = ros.call_service("/param_server/set_param", {"name": "ver_param_a", "value": "A2"})
         assert r3.get("result") is True, f"Failed second set of ver_param_a: {r3}"
         assert r3["values"]["version"] == v_a1 + 1, (
             f"ver_param_a version was not incremented by 1: previous {v_a1}, new {r3['values']['version']}"
         )
 
-        # Param b must retain its original version
         g_b = ros.call_service("/param_server/get_param", {"name": "ver_param_b"})
         assert g_b.get("result") is True, f"Failed get_param for ver_param_b: {g_b}"
         assert g_b["values"]["version"] == v_b1, (
@@ -52,7 +43,7 @@ def test_param_independent_versioning():
         )
 
 
-def test_param_unset_returns_false_and_defaults():
+def test_param_unset_and_invalid_names_rejected():
     with Rosbridge() as ros:
         reply = ros.call_service("/param_server/get_param", {"name": "completely_unset_parameter_98765"})
         assert reply.get("result") is False, (
@@ -68,15 +59,10 @@ def test_param_unset_returns_false_and_defaults():
             f"Expected version 0 for unset parameter, got {reply.get('values')}"
         )
 
-
-def test_param_invalid_name_rejected():
-    with Rosbridge() as ros:
-        # Missing name field
         r_no_name = ros.call_service("/param_server/set_param", {"value": "payload"})
         assert r_no_name.get("result") is False, f"set_param without name should be rejected: {r_no_name}"
         assert bool(r_no_name.get("status")), "Status message required when rejecting set_param without name"
 
-        # Non-string name
         r_int_name = ros.call_service("/param_server/set_param", {"name": 12345, "value": "payload"})
         assert r_int_name.get("result") is False, f"set_param with numeric name should be rejected: {r_int_name}"
         assert bool(r_int_name.get("status")), "Status message required when rejecting non-string name"

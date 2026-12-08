@@ -1,4 +1,4 @@
-.PHONY: build run demo demo-portfolio portfolio portfolio-video viewer clean test test-tcp
+.PHONY: build run demo demo-portfolio portfolio portfolio-video viewer visualizer clean test test-tcp
 PUGIXML := third_party/pugixml
 build: main build/urdf_example
 
@@ -93,5 +93,7 @@ portfolio-video: build
 # *CHANGES*: Launch Task 13 external 3D robot viewer and portfolio server.
 viewer:
 	python3 scripts/viewer.py
+visualizer:
+	python3 visualizer/server.py
 clean:
 	rm -rf main build

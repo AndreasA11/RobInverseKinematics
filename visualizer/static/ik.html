@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Project 4: inverse kinematics: visualizer</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main>
+  <h1>Project 4: inverse kinematics <small id="connection">checking...</small></h1>
+  <aside>
+    <fieldset>
+      <legend>Example round trip</legend>
+      <p>Calls <code>/param_server/get_param</code> with <code>{"name": "robot_description"}</code> and shows
+         your runtime's raw reply.</p>
+      <button id="example">Call /param_server/get_param</button>
+      <pre id="reply">no reply yet</pre>
+    </fieldset>
+
+    <fieldset>
+      <legend>Robot description</legend>
+      <label>Preset:
+        <select id="preset">
+          <option value="two_link">Two-link planar arm</option>
+          <option value="three_link_prism">Revolute + Prismatic arm</option>
+          <option value="spatial_3d">3D Spatial arm (RPY + axis)</option>
+        </select>
+      </label>
+      <textarea id="urdfText"></textarea>
+      <div>
+        <button id="loadUrdf">Set robot_description</button>
+        <button id="fetchUrdf">Pull from param_server</button>
+      </div>
+      <div id="urdfStatus"></div>
+    </fieldset>
+
+    <fieldset>
+      <legend>End effector &amp; joints</legend>
+      <label>End-effector frame:
+        <select id="eeFrame"></select>
+      </label>
+      <div id="jointControls"></div>
+      <button id="zeroJoints">Zero joints</button>
+    </fieldset>
+
+    <fieldset>
+      <legend>Target &amp; IK options</legend>
+      <label>Position X <input id="tx" type="number" step="0.05" value="1.2">
+             Y <input id="ty" type="number" step="0.05" value="0.8">
+             Z <input id="tz" type="number" step="0.05" value="0.0"></label>
+      <label>Target RPY (rad) R <input id="tr" type="number" step="0.1" value="0.0">
+             P <input id="tp" type="number" step="0.1" value="0.0">
+             Y <input id="tyaw" type="number" step="0.1" value="0.0"></label>
+      <label><input id="posOnly" type="checkbox" checked> ik_position_only</label>
+      <label>Method:
+        <select id="method">
+          <option value="JacobianPseudoinverse">JacobianPseudoinverse</option>
+          <option value="JacobianTranspose">JacobianTranspose</option>
+        </select>
+      </label>
+      <label>step_length <input id="stepLen" type="number" step="0.05" value="0.2">
+             damping <input id="damping" type="number" step="0.05" value="0.05"></label>
+      <label>pos_tol <input id="posTol" type="number" step="0.001" value="0.001">
+             ori_tol <input id="oriTol" type="number" step="0.01" value="0.02"></label>
+      <label>max_iterations <input id="maxIter" type="number" step="10" value="200"></label>
+      <div>
+        <button id="btnJacobian">Jacobian</button>
+        <button id="btnStep">Step</button>
+        <button id="btnSolve">Solve</button>
+        <button id="btnAnim">Animate Steps</button>
+      </div>
+    </fieldset>
+  </aside>
+
+  <section>
+    <div style="margin-bottom:8px;">
+      View plane:
+      <select id="viewMode">
+        <option value="xy">XY (top)</option>
+        <option value="xz">XZ (side)</option>
+        <option value="iso">3D Isometric (drag to orbit)</option>
+      </select>
+      <span id="eeReadout" style="margin-left:12px;font-family:monospace;"></span>
+    </div>
+    <canvas id="view" width="800" height="500"></canvas>
+    <h3>IK / Jacobian Reply</h3>
+    <pre id="ikOut">Click Jacobian, Step, or Solve (click canvas in XY/XZ mode to set target).</pre>
+  </section>
+</main>
+<script src="/bridge.js"></script>
+<script src="/ik.js"></script>
+</body>
+</html>

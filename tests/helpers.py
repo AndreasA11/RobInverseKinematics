@@ -147,3 +147,77 @@ def assert_column_major_matrix(matrix: list[float], label: str = "") -> None:
            c1[0] * (c0[1] * c2[2] - c0[2] * c2[1]) +
            c2[0] * (c0[1] * c1[2] - c0[2] * c1[1]))
     assert_near(det, 1.0, 1e-4, f"{label} rot determinant")
+
+
+def set_robot_ik(ros: Rosbridge, urdf_text: str, ee_frame: str, timeout: float = 3.0) -> int:
+    """Set robot_description and wait up to timeout for IK service description_version >= version."""
+    reply = ros.call_service("/param_server/set_param", {"name": "robot_description", "value": urdf_text}, timeout=3.0)
+    assert reply.get("result") is True, f"set_param robot_description failed: {reply}"
+    version = reply["values"]["version"]
+    deadline = time.monotonic() + timeout
+    last = None
+    while True:
+        last = ros.call_service("/ik/robot_jacobian", {
+            "joint_state": {"name": [], "position": []},
+            "endeffector_frame": ee_frame
+        }, timeout=3.0)
+        if last.get("values", {}).get("description_version", 0) >= version:
+            return version
+        if time.monotonic() > deadline:
+            raise TimeoutError(f"IK service did not pick up version {version} in time; last={last}")
+        time.sleep(0.05)
+
+
+def mat_mul4(a: list[list[float]], b: list[list[float]]) -> list[list[float]]:
+    return [[sum(a[r][k] * b[k][c] for k in range(4)) for c in range(4)] for r in range(4)]
+
+
+def mat_origin4(xyz: tuple[float, float, float], rpy: tuple[float, float, float]) -> list[list[float]]:
+    r, p, y = rpy
+    cr, sr = math.cos(r), math.sin(r)
+    cp, sp = math.cos(p), math.sin(p)
+    cy, sy = math.cos(y), math.sin(y)
+    return [
+        [cy * cp, cy * sp * sr - sy * cr, cy * sp * cr + sy * sr, xyz[0]],
+        [sy * cp, sy * sp * sr + cy * cr, sy * sp * cr - cy * sr, xyz[1]],
+        [-sp,     cp * sr,                cp * cr,                xyz[2]],
+        [0.0,     0.0,                    0.0,                    1.0],
+    ]
+
+
+def mat_axis_angle4(axis: tuple[float, float, float], angle: float) -> list[list[float]]:
+    n = math.sqrt(axis[0]**2 + axis[1]**2 + axis[2]**2)
+    x, y, z = axis[0] / n, axis[1] / n, axis[2] / n
+    c, s, t = math.cos(angle), math.sin(angle), 1.0 - math.cos(angle)
+    return [
+        [t * x * x + c,     t * x * y - s * z, t * x * z + s * y, 0.0],
+        [t * x * y + s * z, t * y * y + c,     t * y * z - s * x, 0.0],
+        [t * x * z - s * y, t * y * z + s * x, t * z * z + c,     0.0],
+        [0.0,               0.0,               0.0,               1.0],
+    ]
+
+
+def mat_prismatic4(axis: tuple[float, float, float], q: float) -> list[list[float]]:
+    return [
+        [1.0, 0.0, 0.0, q * axis[0]],
+        [0.0, 1.0, 0.0, q * axis[1]],
+        [0.0, 0.0, 1.0, q * axis[2]],
+        [0.0, 0.0, 0.0, 1.0],
+    ]
+
+
+def rot_from_quat(q: dict[str, float]) -> list[list[float]]:
+    x, y, z, w = q["x"], q["y"], q["z"], q["w"]
+    return [
+        [1 - 2 * (y * y + z * z), 2 * (x * y - w * z),     2 * (x * z + w * y)],
+        [2 * (x * y + w * z),     1 - 2 * (x * x + z * z), 2 * (y * z - w * x)],
+        [2 * (x * z - w * y),     2 * (y * z + w * x),     1 - 2 * (x * x + y * y)],
+    ]
+
+
+def rotation_angle_between(r_a: list[list[float]], r_b: list[list[float]]) -> float:
+    r = [[sum(r_a[k][i] * r_b[k][j] for k in range(3)) for j in range(3)] for i in range(3)]
+    v = (r[2][1] - r[1][2], r[0][2] - r[2][0], r[1][0] - r[0][1])
+    v_norm = math.sqrt(sum(c * c for c in v))
+    trace = r[0][0] + r[1][1] + r[2][2]
+    return math.atan2(0.5 * v_norm, max(-1.0, min(1.0, 0.5 * (trace - 1.0))))
